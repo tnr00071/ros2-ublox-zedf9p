@@ -3,14 +3,10 @@ This package provides **ROS2** support for **u-blox ZED F9P GPS receivers**. Mos
 
 Features:
 
-- Fast and robust
-- Tested *only* for serial connections
-- Can play back PCAP capture logs to test behavior
-- Easy to add support for more log types
-- Supports ASCII and binary-format logs
-- Can synchronize `BESTPOS`, `BESTVEL`, and `PSRDOP2` logs together in order to produce 
-[gps_common/GPSFix](http://docs.ros.org/kinetic/api/gps_common/html/msg/GPSFix.html) messages
-- Can produce IMU data from receives with SPAN support
+- Serial (USB/UART), TCP and UDP connections (tested *only* over serial)
+- Publishes `sensor_msgs/NavSatFix` on `/fix` and velocity on `/fix_velocity`
+- Optionally publishes raw u-blox `NAV`, `RXM`, `MON`, `ESF`, `HNR` and `TIM` messages
+- Configures the receiver (rate, constellations, dynamic model, ...) from ROS parameters
 
 ### Supports:
 ```
@@ -18,6 +14,7 @@ Features:
 - Ubuntu 22.04 (Untested)
 - ROS2 Foxy and ROS2 Galactic (Tested)
 - ROS2 Humble (Untested)
+- ROS2 Jazzy on macOS (Apple Silicon) via RoboStack/pixi
 - Colcon
 - Firmware 9
 ```
@@ -36,10 +33,41 @@ colcon build
 ros2 launch ublox_gps ublox_gps_node_zedf9p-launch.py
 ```
 
+Launch arguments:
+* `device`: serial port of the receiver. Defaults to `/dev/ttyACM0`.
+* `params_file`: parameters YAML. Defaults to `config/zed_f9p.yaml`.
+
+```
+ros2 launch ublox_gps ublox_gps_node_zedf9p-launch.py device:=/dev/ttyUSB0
+```
+
 Note: Values are published on `/fix` topic
 
 ![alt text](pics/1.png)
 ![alt text](pics/2.png)
+
+
+## macOS (RoboStack / pixi)
+The driver builds on macOS with ROS 2 Jazzy from [RoboStack](https://robostack.github.io). In a pixi workspace with `robostack-jazzy` and `conda-forge` channels, add the dependencies that aren't part of `ros-jazzy-desktop`:
+
+```
+pixi add ros-jazzy-diagnostic-updater ros-jazzy-ament-cmake-ros "asio<1.33"
+```
+
+`asio` must be older than 1.33: newer releases removed the `io_service` API this driver uses.
+
+Clone this repository into the workspace's `src/` and build:
+
+```
+pixi run colcon build --symlink-install --packages-up-to ublox_gps
+```
+
+On macOS the receiver shows up as `/dev/cu.usbmodem*` (use the `cu.` device, not `tty.`):
+
+```
+ls /dev/cu.usbmodem*
+pixi run bash -c 'source install/setup.bash && ros2 launch ublox_gps ublox_gps_node_zedf9p-launch.py device:=/dev/cu.usbmodemXXXX'
+```
 
 
 ## Some common errors and how to fix them (this list will be updated as and when new issues are raised).
