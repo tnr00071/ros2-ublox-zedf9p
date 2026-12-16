@@ -872,6 +872,10 @@ void UbloxNode::initialize() {
 
     poller_ = this->create_wall_timer(std::chrono::milliseconds(static_cast<int64_t>(kPollDuration * 1000.0)),
                                       std::bind(&UbloxNode::pollMessages, this));
+  } else {
+    // Without this the node would keep running, holding the device open
+    // while publishing nothing. The reason was logged by configureUblox().
+    throw std::runtime_error("Failed to configure u-blox device " + device_);
   }
 }
 

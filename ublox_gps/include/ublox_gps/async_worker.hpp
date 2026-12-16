@@ -252,9 +252,13 @@ void AsyncWorker<StreamT>::readEnd(const asio::error_code& error,
                                    std::size_t bytes_transferred) {
   std::lock_guard<std::mutex> lock(read_mutex_);
   if (error) {
-    RCLCPP_ERROR(logger_, "U-Blox ASIO input buffer read error: %s, %li",
-                 error.message().c_str(),
-                 bytes_transferred);
+    // operation_aborted means the read was cancelled because the port is
+    // being closed (e.g. during a device reset): expected, so not logged.
+    if (error != asio::error::operation_aborted) {
+      RCLCPP_ERROR(logger_, "U-Blox ASIO input buffer read error: %s, %li",
+                   error.message().c_str(),
+                   bytes_transferred);
+    }
   } else if (bytes_transferred > 0) {
     in_buffer_size_ += bytes_transferred;
 

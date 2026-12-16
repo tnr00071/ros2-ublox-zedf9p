@@ -18,6 +18,23 @@
 
 namespace ublox_node {
 
+namespace {
+// Sets a CfgGNSS block's enable flag. The receiver rejects (NACKs) a block that
+// is enabled with no signals selected, and a disabled block reports an empty
+// signal mask, so pick signals when enabling one. Receivers report the GNSS's
+// default signal set in the top byte of the flags (e.g. E1+E5b for Galileo on
+// the F9P); this is undocumented, so fall back to the L1 signal (0x01), which
+// is valid for every GNSS.
+void setBlockEnabled(ublox_msgs::msg::CfgGNSSBlock & block, bool enable) {
+  block.flags = (block.flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable;
+  if (enable && (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_SIG_CFG_MASK) == 0) {
+    const uint32_t defaults = (block.flags >> 24) & 0xFF;
+    block.flags |= (defaults != 0 ? defaults : 0x01) << 16;
+  }
+}
+}  // namespace
+
+
 //
 // Ublox Version 8
 //
@@ -159,53 +176,48 @@ bool UbloxFirmware8::configureUblox(std::shared_ptr<ublox_gps::Gps> gps) {
     if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_GPS
         && enable_gps_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)) {
       correct = false;
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable_gps_;
+      setBlockEnabled(cfg_gnss.blocks[i], enable_gps_);
       RCLCPP_DEBUG(node_->get_logger(), "GPS Configuration is different");
     } else if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_SBAS
                && getRosBoolean(node_, "gnss.sbas") != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)) {
       correct = false;
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | getRosBoolean(node_, "gnss.sbas");
+      setBlockEnabled(cfg_gnss.blocks[i], getRosBoolean(node_, "gnss.sbas"));
       RCLCPP_DEBUG(node_->get_logger(), "SBAS Configuration is different");
     } else if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_GALILEO
                && enable_galileo_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)) {
       correct = false;
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable_galileo_;
+      setBlockEnabled(cfg_gnss.blocks[i], enable_galileo_);
       RCLCPP_DEBUG(node_->get_logger(), "Galileo GNSS Configuration is different");
     } else if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_BEIDOU
                && enable_beidou_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)) {
       correct = false;
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable_beidou_;
+      setBlockEnabled(cfg_gnss.blocks[i], enable_beidou_);
       RCLCPP_DEBUG(node_->get_logger(), "BeiDou Configuration is different");
     } else if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_IMES
                && enable_imes_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)) {
       correct = false;
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable_imes_;
+      setBlockEnabled(cfg_gnss.blocks[i], enable_imes_);
     } else if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_QZSS
                && (enable_qzss_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)
                || (enable_qzss_
-               && qzss_sig_cfg_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_SIG_CFG_MASK)))) {
+               && (block.flags & qzss_sig_cfg_) != qzss_sig_cfg_))) {
       RCLCPP_DEBUG(node_->get_logger(), "QZSS Configuration is different %u, %u",
                 block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE,
                 enable_qzss_);
       correct = false;
       RCLCPP_DEBUG(node_->get_logger(), "QZSS Configuration: %u", block.flags);
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable_qzss_;
-      RCLCPP_DEBUG(node_->get_logger(), "QZSS Configuration: %u", cfg_gnss.blocks[i].flags);
+      // Keep the receiver's default QZSS signals (on the F9P they include L2C,
+      // which must match GPS L2C or the receiver NACKs) and add the requested ones.
+      setBlockEnabled(cfg_gnss.blocks[i], enable_qzss_);
       if (enable_qzss_) {
         // Only change sig cfg if enabling
         cfg_gnss.blocks[i].flags |= qzss_sig_cfg_;
       }
+      RCLCPP_DEBUG(node_->get_logger(), "QZSS Configuration: %u", cfg_gnss.blocks[i].flags);
     } else if (block.gnss_id == ublox_msgs::msg::CfgGNSSBlock::GNSS_ID_GLONASS
                && enable_glonass_ != (block.flags & ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE)) {
       correct = false;
-      cfg_gnss.blocks[i].flags =
-          (cfg_gnss.blocks[i].flags & ~ublox_msgs::msg::CfgGNSSBlock::FLAGS_ENABLE) | enable_glonass_;
+      setBlockEnabled(cfg_gnss.blocks[i], enable_glonass_);
       RCLCPP_DEBUG(node_->get_logger(), "GLONASS Configuration is different");
     }
   }
