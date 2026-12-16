@@ -5,7 +5,12 @@ ublox_gps_node:
     device: /dev/ttyACM0
     frame_id: gps
     uart1:
-      baudrate: 460800
+      # 230400 is the highest rate macOS termios supports (460800 fails there).
+      # Over USB the host-side rate is ignored; this only sets the receiver's UART1.
+      baudrate: 230400
+    # TMODE3 is required for HPG (ZED-F9P) firmware. 0 = disabled (rover),
+    # 1 = survey-in base, 2 = fixed base. See CfgTMODE3.
+    tmode3: 0
     # Constellations enabled by default on the ZED-F9P.
     gnss:
       gps: true

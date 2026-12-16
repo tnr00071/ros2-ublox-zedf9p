@@ -62,7 +62,7 @@ Clone this repository into the workspace's `src/` and build:
 pixi run colcon build --symlink-install --packages-up-to ublox_gps
 ```
 
-On macOS the receiver shows up as `/dev/cu.usbmodem*` (use the `cu.` device, not `tty.`):
+On macOS the receiver shows up as `/dev/cu.usbmodem*` (use the `cu.` device, not `tty.`). macOS doesn't support a 460800 serial baud rate, so keep `uart1.baudrate` at 230400 or lower:
 
 ```
 ls /dev/cu.usbmodem*
