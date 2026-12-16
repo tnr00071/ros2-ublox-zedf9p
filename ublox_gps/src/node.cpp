@@ -625,7 +625,9 @@ void UbloxNode::processMonVer() {
   for (const std::string & ext : extensions) {
     std::size_t found = ext.find("PROTVER");
     if (found != std::string::npos) {
-      const char * sub = ext.substr(8, ext.size()-8).c_str();
+      // Keep the substring alive while strtof reads it.
+      const std::string version_str = ext.substr(8, ext.size()-8);
+      const char * sub = version_str.c_str();
       char * end{nullptr};
       protocol_version_ = std::strtof(sub, &end);
       if (protocol_version_ == HUGE_VALF || (protocol_version_ == 0 && end == sub)) {

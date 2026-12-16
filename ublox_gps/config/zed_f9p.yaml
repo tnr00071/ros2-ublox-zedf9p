@@ -1,33 +1,30 @@
 ublox_gps_node:
   ros__parameters:
     debug: 0                    # Range 0-4 (0 means no debug statements will print)
+    # Overridden by the launch file's `device` argument.
     device: /dev/ttyACM0
     frame_id: gps
     uart1:
-      baudrate: 460800
+      # 230400 is the highest rate macOS termios supports (460800 fails there).
+      # Over USB the host-side rate is ignored; this only sets the receiver's UART1.
+      baudrate: 230400
+    # TMODE3 is required for HPG (ZED-F9P) firmware. 0 = disabled (rover),
+    # 1 = survey-in base, 2 = fixed base. See CfgTMODE3.
+    tmode3: 0
+    # Constellations enabled by default on the ZED-F9P.
     gnss:
-      glonass: false
-      beidou: false
       gps: true
-      qzss: false
-      galileo: false
+      galileo: true
+      glonass: true
+      beidou: true
+      qzss: true
       imes: false
-    # TMODE3 Config
-    tmode3: 1                   # Survey-In Mode
-    sv_in:
-      reset: True               # True: disables and re-enables survey-in (resets)
-                                # False: Disables survey-in only if TMODE3 is
-                                # disabled
-      min_dur: 300              # Survey-In Minimum Duration [s]
-      acc_lim: 3.0              # Survey-In Accuracy Limit [m]
- 
+
     inf:
-      all: true                   # Whether to display all INF messages in console
- 
+      all: true                 # Whether to display all INF messages in console
+
     publish:
       all: false
       nav:
         all: true
-        relposned: true
-        posllh: true
         posecef: true
