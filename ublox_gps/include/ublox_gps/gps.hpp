@@ -521,10 +521,23 @@ template <typename ConfigT>
 bool Gps::poll(ConfigT& message,
                const std::vector<uint8_t>& payload,
                const std::chrono::milliseconds& timeout) {
+  // The receiver follows a polled CFG message with an ACK. Wait for it here, so
+  // a configure() sent right after doesn't mistake it for its own ACK (which
+  // would hide a NACK of the configuration).
+  const bool expect_ack = ConfigT::CLASS_ID == ublox_msgs::Class::CFG;
+  if (expect_ack) {
+    ack_.store(Ack{WAIT, 0, 0}, std::memory_order_seq_cst);
+  }
   if (!poll(ConfigT::CLASS_ID, ConfigT::MESSAGE_ID, payload)) {
     return false;
   }
-  return read(message, timeout);
+  if (!read(message, timeout)) {
+    return false;
+  }
+  if (expect_ack) {
+    waitForAcknowledge(std::chrono::milliseconds(200), ConfigT::CLASS_ID, ConfigT::MESSAGE_ID);
+  }
+  return true;
 }
 
 template <typename T>
